@@ -49,20 +49,12 @@ public:
    *  - Singletons: singleton rows only.
    *  - MILPbt:   singletons then up to maxRounds of CoinBoundPropagation.
    *  - Fixpoint:  singletons then CoinBoundPropagation until fixpoint
-   *               (ignores maxRounds). Rows encoding difference constraints
-   *               (x_j - x_i >= c, as in job-shop disjunctive/precedence
-   *               constraints) can make FBBT relaxation behave exactly like
-   *               Bellman-Ford shortest-path relaxation on a graph with a
-   *               positive-weight cycle: some bound keeps improving forever
-   *               without ever reaching a two-sided (LB > UB) contradiction,
-   *               since the opposite bound legitimately stays infinite. This
-   *               is a genuine infeasibility certificate, not slow
-   *               convergence, so a divergence detector tracks the total
-   *               per-round tightening magnitude and — if it hasn't decayed
-   *               by at least half after a full window of nCols rounds with
-   *               no fixings — declares InfeasibleDetected instead of
-   *               looping indefinitely. See the implementation in run() for
-   *               details (roundDeltaHistory / divergenceWindow).
+   *               (ignores maxRounds). FBBT may need very many rounds to
+   *               reach it, or never do, so the loop also stops when the
+   *               total tightening per round has not halved over a window of
+   *               max(10, nCols) rounds without fixings (NotConverging). That
+   *               is not a proof of infeasibility: the bounds found so far
+   *               are kept and the LP decides.
    */
   enum Level {
     Off = 0,
@@ -77,7 +69,8 @@ public:
     ReachedFixpoint, ///< No new fixings in last round
     HitMaxRounds, ///< Reached the maxRounds limit
     HitTimeLimit, ///< Ran out of time budget
-    InfeasibleDetected ///< Proved infeasible
+    InfeasibleDetected, ///< Proved infeasible
+    NotConverging ///< Tightening per round was not shrinking (bounds are valid)
   };
 
   CbcBoundPropagation();
